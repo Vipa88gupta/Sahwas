@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -915,6 +916,9 @@ function SahwasApp() {
           else setView('explore');
         }}
       />
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
     </div>
   );
 }
