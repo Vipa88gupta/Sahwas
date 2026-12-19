@@ -1,0 +1,285 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin UID registry document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Admin-configurable booking fee, split, refund window, and payout timing.",
+      "type": "object",
+      "properties": {
+        "bookingFeeRatePct": { "type": "number" },
+        "platformSplitPct": { "type": "number" },
+        "instituteSplitPct": { "type": "number" },
+        "refundWindowHours": { "type": "number" },
+        "payoutReleaseDelayHours": { "type": "number" },
+        "defaultRegion": { "type": "string", "maxLength": 16 },
+        "defaultCurrency": { "type": "string", "maxLength": 8 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "bookingFeeRatePct",
+        "platformSplitPct",
+        "instituteSplitPct",
+        "refundWindowHours",
+        "payoutReleaseDelayHours",
+        "defaultRegion",
+        "defaultCurrency"
+      ]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Institute, employer, or registered organization. Public only when verified or demo_verified.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["institute", "employer", "organization"] },
+        "city": { "type": "string", "maxLength": 80 },
+        "area": { "type": "string", "maxLength": 120 },
+        "region": { "type": "string", "maxLength": 16 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "demo_verified", "verified", "rejected"] },
+        "verificationNote": { "type": "string", "maxLength": 500 },
+        "isSample": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "type", "city", "area", "region", "verificationStatus", "isSample"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Room or apartment listing managed by verified institute, broker, or manager.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "area": { "type": "string", "maxLength": 120 },
+        "region": { "type": "string", "maxLength": 16 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "monthlyRent": { "type": "number" },
+        "deposit": { "type": "number" },
+        "seatLockAmount": { "type": "number" },
+        "availableSeats": { "type": "number" },
+        "occupancyType": { "type": "string", "maxLength": 40 },
+        "genderPreference": { "type": "string", "maxLength": 40 },
+        "availableFrom": { "type": "string", "maxLength": 32 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "demo_verified", "verified", "rejected"] },
+        "status": { "type": "string", "enum": ["active", "paused", "hidden"] },
+        "isSample": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "orgId", "title", "city", "area", "monthlyRent", "deposit", "seatLockAmount", "availableSeats", "verificationStatus", "status"]
+    },
+    "RoommateProfile": {
+      "title": "RoommateProfile",
+      "description": "Limited public roommate profile with NO PII (no email, phone, or identity documents).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "userStatus": { "type": "string", "enum": ["student", "intern", "working", "other"] },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "orgName": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "budgetMin": { "type": "number" },
+        "budgetMax": { "type": "number" },
+        "moveInDate": { "type": "string", "maxLength": 32 },
+        "flexibilityDays": { "type": "number" },
+        "bio": { "type": "string", "maxLength": 600 },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "demo_verified", "verified", "rejected"] },
+        "isSample": { "type": "boolean" }
+      },
+      "required": ["uid", "displayName", "userStatus", "city", "currency", "budgetMin", "budgetMax", "moveInDate", "verificationStatus"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Strict PII-isolated user settings and private contact info.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "enum": ["client", "broker", "institute_manager"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "preferredRegion": { "type": "string", "maxLength": 16 },
+        "preferredCurrency": { "type": "string", "maxLength": 8 }
+      },
+      "required": ["uid", "role", "preferredLanguage"]
+    },
+    "RoommateRequirement": {
+      "title": "RoommateRequirement",
+      "description": "Separate roommate requirements submission used for top-three matching.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "city": { "type": "string", "maxLength": 80 },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "budgetMin": { "type": "number" },
+        "budgetMax": { "type": "number" },
+        "moveInDate": { "type": "string", "maxLength": 32 },
+        "flexibilityDays": { "type": "number" }
+      },
+      "required": ["uid", "city", "budgetMin", "budgetMax", "moveInDate"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Accommodation booking lifecycle and test-mode payment record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientUid": { "type": "string", "maxLength": 128 },
+        "managerUid": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "status": {
+          "type": "string",
+          "enum": ["inquiry", "awaiting_manager", "confirmed", "payment_pending", "refund_window", "completed", "cancelled"]
+        },
+        "seatLockAmount": { "type": "number" },
+        "feeRatePct": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "platformShare": { "type": "number" },
+        "instituteShare": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["test_mode", "live"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "test_held", "refunded", "released"] },
+        "refundStatus": { "type": "string", "enum": ["none", "eligible", "refunded", "expired"] },
+        "payoutStatus": { "type": "string", "enum": ["pending_window", "released", "cancelled"] }
+      },
+      "required": ["id", "clientUid", "managerUid", "listingId", "orgId", "status", "seatLockAmount", "paymentMode", "paymentStatus"]
+    },
+    "Connection": {
+      "title": "Connection",
+      "description": "Mutual roommate connect request between two users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "toUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "unmatched"] }
+      },
+      "required": ["id", "fromUid", "toUid", "status"]
+    },
+    "Block": {
+      "title": "Block",
+      "description": "User block record hiding a profile from matching results.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockerUid": { "type": "string", "maxLength": 128 },
+        "blockedUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "blockerUid", "blockedUid"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Safety report for a profile or listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["profile", "listing", "organization"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "reviewing", "resolved", "dismissed"] }
+      },
+      "required": ["id", "reporterUid", "targetType", "targetId", "reason", "status"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Identity or organization verification request record (never stores raw ID images).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "subjectType": { "type": "string", "enum": ["student", "intern", "working", "organization"] },
+        "status": { "type": "string", "enum": ["pending", "demo_verified", "verified", "rejected"] },
+        "provider": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" },
+        "referenceCode": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["id", "ownerUid", "subjectType", "status", "provider", "isDemo"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit log entry for important admin, verification, and payment actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "actorUid", "action", "targetType", "targetId", "summary"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role grants."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Configurable platform settings (platform doc)."
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Registered institutes, employers, and organizations."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Room and apartment accommodation listings."
+    },
+    "/roommateProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/RoommateProfile" },
+      "description": "Non-PII public roommate profiles."
+    },
+    "/userPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner/admin-only private contact details and preferences."
+    },
+    "/roommateRequirements/{userId}": {
+      "schema": { "$ref": "#/entities/RoommateRequirement" },
+      "description": "Owner/admin-only roommate requirements form submissions."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Seat bookings and test-mode payment state."
+    },
+    "/connections/{connectionId}": {
+      "schema": { "$ref": "#/entities/Connection" },
+      "description": "Mutual roommate connect requests."
+    },
+    "/blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/Block" },
+      "description": "Per-user block list entries."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Safety reports reviewed by admins."
+    },
+    "/verifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/VerificationRequest" },
+      "description": "Demo/provider verification submissions without raw documents."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin and transaction audit records."
+    }
+  }
+}

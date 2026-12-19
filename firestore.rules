@@ -1,0 +1,390 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'anushkagupta.ag2006@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation Blueprints
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'bookingFeeRatePct',
+        'platformSplitPct',
+        'instituteSplitPct',
+        'refundWindowHours',
+        'payoutReleaseDelayHours',
+        'defaultRegion',
+        'defaultCurrency'
+      ]) &&
+      data.bookingFeeRatePct is number && data.bookingFeeRatePct >= 0 && data.bookingFeeRatePct <= 25 &&
+      data.platformSplitPct is number && data.platformSplitPct >= 0 && data.platformSplitPct <= 100 &&
+      data.instituteSplitPct is number && data.instituteSplitPct >= 0 && data.instituteSplitPct <= 100 &&
+      data.refundWindowHours is number && data.refundWindowHours >= 1 && data.refundWindowHours <= 720 &&
+      data.payoutReleaseDelayHours is number && data.payoutReleaseDelayHours >= 1 && data.payoutReleaseDelayHours <= 720 &&
+      isStrLen(data.defaultRegion, 1, 16) &&
+      isStrLen(data.defaultCurrency, 1, 8);
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'name', 'type', 'city', 'area', 'region', 'verificationStatus', 'isSample']) &&
+      isValidId(data.id) &&
+      isStrLen(data.ownerUid, 1, 128) &&
+      isStrLen(data.name, 2, 160) &&
+      data.type in ['institute', 'employer', 'organization'] &&
+      isStrLen(data.city, 1, 80) &&
+      isStrLen(data.area, 1, 120) &&
+      isStrLen(data.region, 1, 16) &&
+      data.verificationStatus in ['pending', 'demo_verified', 'verified', 'rejected'] &&
+      data.isSample is bool;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'orgId', 'title', 'city', 'area', 'monthlyRent', 'deposit', 'seatLockAmount', 'availableSeats', 'verificationStatus', 'status']) &&
+      isValidId(data.id) &&
+      isStrLen(data.ownerUid, 1, 128) &&
+      isStrLen(data.orgId, 1, 128) &&
+      isStrLen(data.title, 2, 160) &&
+      isStrLen(data.city, 1, 80) &&
+      isStrLen(data.area, 1, 120) &&
+      data.monthlyRent is number && data.monthlyRent >= 0 && data.monthlyRent <= 500000 &&
+      data.deposit is number && data.deposit >= 0 && data.deposit <= 2000000 &&
+      data.seatLockAmount is number && data.seatLockAmount >= 0 && data.seatLockAmount <= 500000 &&
+      data.availableSeats is number && data.availableSeats >= 0 && data.availableSeats <= 200 &&
+      data.verificationStatus in ['pending', 'demo_verified', 'verified', 'rejected'] &&
+      data.status in ['active', 'paused', 'hidden'];
+    }
+
+    function isValidRoommateProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'userStatus', 'city', 'currency', 'budgetMin', 'budgetMax', 'moveInDate', 'verificationStatus']) &&
+      isValidId(data.uid) &&
+      isStrLen(data.displayName, 1, 100) &&
+      data.userStatus in ['student', 'intern', 'working', 'other'] &&
+      isStrLen(data.city, 1, 80) &&
+      isStrLen(data.currency, 1, 8) &&
+      data.budgetMin is number && data.budgetMin >= 0 && data.budgetMin <= 500000 &&
+      data.budgetMax is number && data.budgetMax >= 0 && data.budgetMax <= 500000 &&
+      isStrLen(data.moveInDate, 1, 32) &&
+      data.verificationStatus in ['unverified', 'pending', 'demo_verified', 'verified', 'rejected'] &&
+      (!('email' in data) && !('phone' in data)); // Strict PII exclusion on public profiles
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'role', 'preferredLanguage']) &&
+      isValidId(data.uid) &&
+      data.role in ['client', 'broker', 'institute_manager'] &&
+      data.preferredLanguage in ['en', 'hi'];
+    }
+
+    function isValidRequirement(data) {
+      return data.keys().hasAll(['uid', 'city', 'budgetMin', 'budgetMax', 'moveInDate']) &&
+      isValidId(data.uid) &&
+      isStrLen(data.city, 1, 80) &&
+      data.budgetMin is number && data.budgetMin >= 0 && data.budgetMin <= 500000 &&
+      data.budgetMax is number && data.budgetMax >= 0 && data.budgetMax <= 500000 &&
+      isStrLen(data.moveInDate, 1, 32);
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'clientUid', 'managerUid', 'listingId', 'orgId', 'status', 'seatLockAmount', 'paymentMode', 'paymentStatus']) &&
+      isValidId(data.id) &&
+      isStrLen(data.clientUid, 1, 128) &&
+      isStrLen(data.managerUid, 1, 128) &&
+      isStrLen(data.listingId, 1, 128) &&
+      isStrLen(data.orgId, 1, 128) &&
+      data.status in ['inquiry', 'awaiting_manager', 'confirmed', 'payment_pending', 'refund_window', 'completed', 'cancelled'] &&
+      data.seatLockAmount is number && data.seatLockAmount >= 0 && data.seatLockAmount <= 500000 &&
+      data.paymentMode in ['test_mode', 'live'] &&
+      data.paymentStatus in ['unpaid', 'test_held', 'refunded', 'released'];
+    }
+
+    function isValidConnection(data) {
+      return data.keys().hasAll(['id', 'fromUid', 'toUid', 'status']) &&
+      isValidId(data.id) &&
+      isStrLen(data.fromUid, 1, 128) &&
+      isStrLen(data.toUid, 1, 128) &&
+      data.status in ['pending', 'accepted', 'unmatched'];
+    }
+
+    function isValidBlock(data) {
+      return data.keys().hasAll(['id', 'blockerUid', 'blockedUid']) &&
+      isValidId(data.id) &&
+      isStrLen(data.blockerUid, 1, 128) &&
+      isStrLen(data.blockedUid, 1, 128);
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'reporterUid', 'targetType', 'targetId', 'reason', 'status']) &&
+      isValidId(data.id) &&
+      isStrLen(data.reporterUid, 1, 128) &&
+      data.targetType in ['profile', 'listing', 'organization'] &&
+      isStrLen(data.targetId, 1, 128) &&
+      isStrLen(data.reason, 3, 600) &&
+      data.status in ['open', 'reviewing', 'resolved', 'dismissed'];
+    }
+
+    function isValidVerification(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'subjectType', 'status', 'provider', 'isDemo']) &&
+      isValidId(data.id) &&
+      isStrLen(data.ownerUid, 1, 128) &&
+      data.subjectType in ['student', 'intern', 'working', 'organization'] &&
+      data.status in ['pending', 'demo_verified', 'verified', 'rejected'] &&
+      isStrLen(data.provider, 1, 64) &&
+      data.isDemo is bool;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'action', 'targetType', 'targetId', 'summary']) &&
+      isValidId(data.id) &&
+      isStrLen(data.actorUid, 1, 128) &&
+      isStrLen(data.action, 2, 120) &&
+      isStrLen(data.targetType, 2, 60) &&
+      isStrLen(data.targetId, 1, 128) &&
+      isStrLen(data.summary, 2, 500);
+    }
+
+    // Admins registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Platform settings (public policy read, admin-only write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Organizations (verified/demo_verified readable publicly; pending visible to owner/admin)
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (
+        existing().verificationStatus in ['verified', 'demo_verified'] ||
+        isOwner(existing().ownerUid) ||
+        isAdmin()
+      );
+      allow list: if (
+        resource.data.verificationStatus in ['verified', 'demo_verified'] ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow create: if isValidId(orgId) && isVerifiedEmail() && isValidOrganization(incoming()) && (
+        isAdmin() ||
+        (incoming().ownerUid == request.auth.uid && incoming().verificationStatus == 'pending')
+      );
+      allow update: if isValidId(orgId) && isVerifiedEmail() && isValidOrganization(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(existing().ownerUid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().verificationStatus == existing().verificationStatus &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'area', 'description', 'housingNotes', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(orgId) && isAdmin();
+    }
+
+    // Listings (verified/demo_verified active listings readable publicly; owner/admin manage own)
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        (existing().verificationStatus in ['verified', 'demo_verified'] && existing().status == 'active') ||
+        isOwner(existing().ownerUid) ||
+        isAdmin()
+      );
+      allow list: if (
+        (resource.data.verificationStatus in ['verified', 'demo_verified'] && resource.data.status == 'active') ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow create: if isValidId(listingId) && isVerifiedEmail() && isValidListing(incoming()) && (
+        isAdmin() ||
+        (incoming().ownerUid == request.auth.uid && incoming().verificationStatus == 'pending')
+      );
+      allow update: if isValidId(listingId) && isVerifiedEmail() && isValidListing(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(existing().ownerUid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().verificationStatus == existing().verificationStatus &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'area', 'approxAddress', 'distanceNote', 'monthlyRent',
+            'deposit', 'seatLockAmount', 'availableSeats', 'occupancyType', 'genderPreference',
+            'availableFrom', 'amenities', 'houseRules', 'imageUrl', 'status', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(listingId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    // Public non-PII roommate profiles
+    match /roommateProfiles/{userId} {
+      allow get: if isValidId(userId) && (isVerifiedEmail() || isAdmin());
+      allow list: if isVerifiedEmail() || isAdmin();
+      allow create: if isValidId(userId) && isVerifiedEmail() && isValidRoommateProfile(incoming()) && (
+        isAdmin() ||
+        (incoming().uid == request.auth.uid && userId == request.auth.uid && incoming().verificationStatus in ['unverified', 'pending', 'demo_verified'])
+      );
+      allow update: if isValidId(userId) && isVerifiedEmail() && isValidRoommateProfile(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().verificationStatus in ['unverified', 'pending', 'demo_verified']
+        )
+      );
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
+
+    // Strict PII isolation: owner or admin only
+    match /userPrivate/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedEmail() && isOwner(userId) && incoming().uid == request.auth.uid && isValidUserPrivate(incoming());
+      allow update: if isValidId(userId) && isVerifiedEmail() && isValidUserPrivate(incoming()) && (
+        isAdmin() ||
+        (isOwner(userId) && incoming().uid == existing().uid)
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Separate roommate requirements submission
+    match /roommateRequirements/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isVerifiedEmail() && isOwner(userId) && incoming().uid == request.auth.uid && isValidRequirement(incoming());
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Bookings & test-mode payments
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (
+        isOwner(existing().clientUid) ||
+        isOwner(existing().managerUid) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.clientUid == request.auth.uid ||
+        resource.data.managerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(bookingId) && isVerifiedEmail() && isValidBooking(incoming()) && (
+        isAdmin() ||
+        (incoming().clientUid == request.auth.uid && incoming().paymentStatus == 'unpaid' && incoming().status in ['inquiry', 'awaiting_manager'])
+      );
+      allow update: if isValidId(bookingId) && isVerifiedEmail() && isValidBooking(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(existing().clientUid) &&
+          incoming().clientUid == existing().clientUid &&
+          incoming().managerUid == existing().managerUid &&
+          existing().status != 'cancelled' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'feeRatePct', 'feeAmount', 'platformSplitPct', 'instituteSplitPct',
+            'platformShare', 'instituteShare', 'totalPaid', 'paymentStatus', 'refundStatus',
+            'payoutStatus', 'paymentIntentId', 'receiptNumber', 'paidAt', 'refundWindowEndsAt',
+            'refundedAt', 'messages', 'updatedAt'
+          ])
+        ) ||
+        (
+          isOwner(existing().managerUid) &&
+          incoming().clientUid == existing().clientUid &&
+          incoming().managerUid == existing().managerUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'messages', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Mutual roommate connections
+    match /connections/{connectionId} {
+      allow get: if isValidId(connectionId) && isSignedIn() && (
+        isOwner(existing().fromUid) || isOwner(existing().toUid) || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.toUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(connectionId) && isVerifiedEmail() && isValidConnection(incoming()) && incoming().fromUid == request.auth.uid;
+      allow update: if isValidId(connectionId) && isVerifiedEmail() && isValidConnection(incoming()) && (
+        isAdmin() ||
+        ((isOwner(existing().fromUid) || isOwner(existing().toUid)) && incoming().fromUid == existing().fromUid && incoming().toUid == existing().toUid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isValidId(connectionId) && (isOwner(existing().fromUid) || isOwner(existing().toUid) || isAdmin());
+    }
+
+    // Per-user blocks
+    match /blocks/{blockId} {
+      allow get: if isValidId(blockId) && isSignedIn() && isOwner(existing().blockerUid);
+      allow list: if isSignedIn() && resource.data.blockerUid == request.auth.uid;
+      allow create: if isValidId(blockId) && isVerifiedEmail() && isValidBlock(incoming()) && incoming().blockerUid == request.auth.uid;
+      allow delete: if isValidId(blockId) && isOwner(existing().blockerUid);
+    }
+
+    // Safety reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (isOwner(existing().reporterUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.reporterUid == request.auth.uid);
+      allow create: if isValidId(reportId) && isVerifiedEmail() && isValidReport(incoming()) && incoming().reporterUid == request.auth.uid && incoming().status == 'open';
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming());
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Verification requests (no raw ID docs stored)
+    match /verifications/{verificationId} {
+      allow get: if isValidId(verificationId) && isSignedIn() && (isOwner(existing().ownerUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(verificationId) && isVerifiedEmail() && isValidVerification(incoming()) && (
+        isAdmin() ||
+        (incoming().ownerUid == request.auth.uid && incoming().status in ['pending', 'demo_verified'] && incoming().isDemo == true)
+      );
+      allow update: if isValidId(verificationId) && isAdmin() && isValidVerification(incoming());
+      allow delete: if isValidId(verificationId) && isAdmin();
+    }
+
+    // Immutable audit logs
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isVerifiedEmail() && isValidAuditLog(incoming()) && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

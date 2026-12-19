@@ -1,0 +1,6 @@
+{
+  "name": "Sahwas",
+  "description": "Responsive student and intern accommodation booking and compatible roommate matching across India with Hindi and English support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
