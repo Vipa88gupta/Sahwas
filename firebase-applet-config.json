@@ -1,12 +1,10 @@
-{
-  "projectId": "gen-lang-client-0847476601",
-  "appId": "1:1069623076981:web:355692354c67b9db6c303c",
-  "apiKey": "AIzaSyCigDOxqwM-MiBOlYlh_Eb8_oZZLTW-VjU",
-  "authDomain": "gen-lang-client-0847476601.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-b53082fa-be4a-46b4-8a3f-f364a478f41f",
-  "storageBucket": "gen-lang-client-0847476601.firebasestorage.app",
-  "messagingSenderId": "1069623076981",
-  "measurementId": "",
-  "oAuthClientId": "1069623076981-rn6e4l3a4e9n7mn4ib5u68m32p9s718a.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
-}
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAlkIDbsOj5sRKWYadwRvhXJCmDSRLTGCE",
+  authDomain: "sahwas-7958c.firebaseapp.com",
+  projectId: "sahwas-7958c",
+  storageBucket: "sahwas-7958c.firebasestorage.app",
+  messagingSenderId: "487315660046",
+  appId: "1:487315660046:web:feeb46868f225e2258cb5f",
+  measurementId: "G-5PZD7QTPF7"
+};
